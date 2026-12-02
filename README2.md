@@ -9,7 +9,7 @@ Created by **Sol Studio ([`@Sol_CODM`](https://youtube.com/@Sol_CODM))** • Pac
 ## Download Official Release
 
 1. Open the **[Releases](https://github.com/PppP01/SolStream-Studio-Releases/releases)** page.
-2. Download the latest signed **`SolStream-Studio-v1.6.1.apk`** under **Assets**.
+2. Download the latest signed **`SolStream-Studio-v1.6.2.apk`** under **Assets**.
 3. Install on any unrooted Android 10–17 phone, foldable, or tablet. *(Updating over an earlier official release preserves all settings and encrypted Stream Keys automatically.)*
 
 > **Google Play Launch Coming Soon:** Official Google Play Closed Testing is underway—once public, automatic updates will be delivered directly via Google Play.
