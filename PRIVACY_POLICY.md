@@ -1,7 +1,7 @@
 # Privacy Policy for SolStream Studio
 
 **Effective Date:** November 17, 2026  
-**Last Updated:** November 29, 2026  
+**Last Updated:** December 8, 2026  
 **Application Name:** SolStream Studio (`com.solgaming.solstreamstudio`)  
 **Developer / Studio:** Sol Studio (Pranshu Veer Singh / @Sol_CODM)  
 **Primary Support Email:** pranshuveersingh@gmail.com  
@@ -17,7 +17,7 @@ We built SolStream Studio on a strict **Zero Developer Data Collection** archite
 - **No Personal Data Collected by Sol Studio:** SolStream Studio does **not** collect, store, log, sell, rent, or transmit any personal information, user identities, contact lists, location data, photos, microphone recordings, screenshots, or screen broadcasts to developer servers or third-party data brokers.
 - **No Developer Servers or Cloud Accounts:** The App does not require user registration, login credentials, or cloud accounts. Sol Studio operates zero backend collection servers.
 - **Zero Advertising & Zero Analytics SDKs:** The App is 100% free of third-party advertising networks, behavioral trackers, and analytics SDKs.
-- **Voluntary User-Initiated External Connections:** The App only contacts external networks when you explicitly start a live stream to your own chosen RTMP/RTMPS platform or manually tap optional tools (such as the Cloudflare Speed Test or Google Play Store link described in Section 6).
+- **Voluntary User-Initiated External Connections:** The App only contacts external networks when you explicitly start a live stream to your own chosen RTMP/RTMPS platform or manually tap optional tools (such as the voluntary Cloudflare Speed Test or opening the Google Play Store listing described in Section 6).
 
 ---
 
@@ -45,19 +45,19 @@ We built SolStream Studio on a strict **Zero Developer Data Collection** archite
 
 SolStream Studio **optionally** uses the Android `AccessibilityService` API (`com.solgaming.solstreamstudio.SolStreamService`) solely to display an **assistive floating in-game broadcast control dock (`TYPE_ACCESSIBILITY_OVERLAY`)** over full-screen games. This compact, draggable pill allows users to mute/unmute their microphone, toggle the keyboard/minimap privacy blur shield, switch scenes, toggle HUD/QR/Avatar/Loupe overlays, capture clean thumbnails, or mark highlight clip timestamps without leaving their game.
 
-**Separate Audio Permission Note:** Microphone capture is performed separately via Android's standard `RECORD_AUDIO` permission (`AudioRecord`), and internal game audio uses Android's `MediaProjection` playback capture when permitted by the game. On supported Android versions, keeping the optional floating dock active also allows Android's concurrent audio-input rules to operate while broadcasting over games.
+**Separate Audio Permission Note:** Microphone capture is performed separately via Android's standard `RECORD_AUDIO` permission (`AudioRecord`), and internal game audio uses Android's `MediaProjection` playback capture when permitted by the game.
 
 ### Strict Accessibility Privacy & Security Guarantees:
 - **Not a Disability Accessibility Tool (`android:isAccessibilityTool="false"`):** The App accurately declares `isAccessibilityTool="false"` in its Accessibility XML configuration.
 - **Zero Event Subscriptions & Cannot Read Screen Content (`android:canRetrieveWindowContent="false"`):** SolStream Studio is strictly configured in its XML manifest with `canRetrieveWindowContent="false"` and subscribes to zero accessibility event types. The App **cannot** inspect, read, scrape, or capture UI hierarchies, screen text, notifications, passwords, banking details, or private messages from any app.
 - **Cannot Perform Automated Gestures (`android:canPerformGestures="false"`):** The App **cannot** simulate taps, swipes, clicks, or automated gameplay actions.
-- **Zero Data Transmission:** No information from the `AccessibilityService` is ever logged, stored, or transmitted off your device.
+- **Zero Data Access, Collection, or Sharing:** No information from the `AccessibilityService` is ever accessed, collected, used, logged, stored, or shared off your device.
 - **100% Optional & User-Controlled:** Before navigating to Android Accessibility Settings, SolStream Studio displays a prominent in-app disclosure dialog allowing you to **Accept** or **Decline**. You may decline or turn off the Accessibility Service at any time in Android Settings and continue broadcasting without the floating dock.
 
 ---
 
 ## 4. Local Session Reports, 60-Second Checkpoints & Diagnostic Logs
-- SolStream Studio generates a local, plain-English **Session Report** (containing frame rate, bitrate, battery temperature, Android thermal status/headroom, process CPU/RAM telemetry, active overlay labels, and saved highlight timestamps) and periodically saves a single local 60-second recovery checkpoint strictly inside private on-device preferences.
+- SolStream Studio generates a local, plain-English **Session Report** (containing frame rate, bitrate, battery temperature, Android thermal status/headroom, process CPU/RAM telemetry, active overlay labels, saved highlight timestamps, and—on Android 11+—Android's `ApplicationExitInfo` reason for SolStream Studio's own process if unexpectedly closed by the OS) and periodically saves a single local 60-second recovery checkpoint strictly inside private on-device preferences.
 - Diagnostic reports and checkpoints are **never** sent automatically to Sol Studio. They are only copied to your clipboard if you manually tap **"Copy Report"**.
 
 ---
@@ -75,10 +75,14 @@ Because Sol Studio collects **zero** user data on any external server, all setti
 
 ## 6. Third-Party Services & Open-Source Software
 - **Streaming Platforms:** When you stream to YouTube Live, Twitch, Kick, or another RTMP/RTMPS provider, your broadcast stream is governed by the privacy policy and terms of service of that respective platform.
-- **Optional User-Initiated Network Tools (Ordinary Request Metadata Notice):**
+- **Optional User-Initiated Network Tools & Store Links (Ordinary Request Metadata Notice):**
   - **Internet Speed & Bufferbloat Test:** Only when you manually tap *"Test Internet"* does the App exchange synthetic test bytes with **Cloudflare Speed** (`speed.cloudflare.com`) to measure download/upload speed and router bufferbloat. No personal account data or stream keys are sent, though Cloudflare naturally receives ordinary network request metadata (such as your IP address and standard HTTP headers) governed by Cloudflare's privacy policy.
-  - **Google Play Store Updates:** Tapping *"Check Play Store Update"* opens the official Google Play Store listing for `com.solgaming.solstreamstudio` in the Google Play app or your web browser. Any interaction with Google Play is governed by Google's Privacy Policy.
-- **Open-Source Libraries:** SolStream Studio incorporates open-source components that run 100% locally on your device and collect zero user data. Full copyright and license notices are published in [**`THIRD_PARTY_NOTICES.md`**](./THIRD_PARTY_NOTICES.md).
+  - **Google Play Store Updates:** Only when you manually tap *"Check Play Store Update"* does the App open the official Google Play Store listing for `com.solgaming.solstreamstudio` (`market://details?id=com.solgaming.solstreamstudio` or `https://play.google.com/store/apps/details?id=com.solgaming.solstreamstudio`). The App performs zero background update API requests and never downloads APKs outside Google Play. Any interaction with Google Play is governed by Google's Privacy Policy.
+- **Open-Source Libraries:** SolStream Studio incorporates open-source components that run 100% locally on your device and collect zero user data:
+  - **RootEncoder** (`com.github.pedroSG94.RootEncoder`) — Copyright (c) Pedro Sánchez (`pedroSG94`), licensed under the Apache License, Version 2.0.
+  - **Xiph RNNoise** (`xiph/rnnoise` v0.1.1) — Copyright (c) Xiph.Org Foundation and Jean-Marc Valin, licensed under the BSD 3-Clause License.
+  - **AndroidX (Core, AppCompat, ExifInterface), Material Components & Kotlin Coroutines** — Apache License, Version 2.0.
+  - Full copyright and license notices are also published in [**`THIRD_PARTY_NOTICES.md`**](https://github.com/PppP01/SolStream-Studio-Releases/blob/main/THIRD_PARTY_NOTICES.md).
 
 ---
 
