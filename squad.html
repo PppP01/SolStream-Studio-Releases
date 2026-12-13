@@ -67,10 +67,13 @@
     <h1>🎧 SolStream Squad</h1>
     <div class="sub">Ultra-Light 48 kHz Voice Room (PC Web Client)</div>
 
-    <div id="statusBox" class="status">Idle — Paste App ID &amp; Room Code, then click Join.</div>
+    <div id="statusBox" class="status">Idle — Paste App ID, Certificate &amp; Room Code, then click Join.</div>
 
-    <label for="appId">AGORA TESTING MODE APP ID (KEPT LOCAL)</label>
+    <label for="appId">AGORA APP ID (KEPT LOCAL)</label>
     <input id="appId" type="password" placeholder="32-char Agora App ID" autocomplete="off" />
+
+    <label for="appCert">AGORA PRIMARY CERTIFICATE (SECURE MODE — AUTO 007 TOKEN)</label>
+    <input id="appCert" type="password" placeholder="32-char Primary Certificate (blank = Testing Mode)" autocomplete="off" />
 
     <label for="room">SECRET ROOM CODE</label>
     <input id="room" type="text" placeholder="e.g. SOL_MC_99" autocomplete="off" />
@@ -87,8 +90,8 @@
     </div>
 
     <div class="tip">
-      • Built-in WebRTC Echo Cancellation &amp; Noise Suppression are ON (safe on laptop speakers or headphones).<br />
-      • Keep this single tab open while playing. Zero video tracks — ~120–160 MB RAM in Edge/Chrome.
+      &bull; Built-in WebRTC Echo Cancellation &amp; Noise Suppression are ON (safe on laptop speakers or headphones).<br />
+      &bull; Keep this single tab open while playing. Zero video tracks &mdash; ~120&ndash;160 MB RAM in Edge/Chrome.
     </div>
   </div>
 
@@ -97,7 +100,11 @@
     let localTrack = null;
     let isMuted = false;
     let squadVolume = 100;
+    let activeAppId = "";
+    let activeCert = "";
+    let activeRoom = "";
     const remoteUsers = new Map();
+    const textEncoder = new TextEncoder();
 
     const $ = (id) => document.getElementById(id);
 
@@ -105,7 +112,7 @@
       return (raw || "").trim().replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64);
     }
 
-    function sanitizeAppId(raw) {
+    function sanitizeCredential(raw) {
       return (raw || "").replace(/[\s\u200B\uFEFF]+/g, "").trim().slice(0, 64);
     }
 
@@ -120,6 +127,7 @@
       $("btnMute").disabled = !joined;
       $("btnLeave").disabled = !joined;
       $("appId").disabled = joined;
+      $("appCert").disabled = joined;
       $("room").disabled = joined;
       if (!joined) {
         isMuted = false;
@@ -130,7 +138,7 @@
 
     function refreshLiveStatus() {
       if (!client) return;
-      const room = sanitizeRoom($("room").value);
+      const room = activeRoom || sanitizeRoom($("room").value);
       const n = remoteUsers.size;
       const muteTag = isMuted ? " • Mic MUTED" : "";
       setStatus(`LIVE in "${room}" • ${n} friend${n === 1 ? "" : "s"} connected${muteTag}`, "live");
@@ -146,16 +154,105 @@
       });
     }
 
-    // Auto-fill from private #room=...&appId=... hash and immediately scrub URL bar
+    // === Pure Browser Agora AccessToken2 ("007") Builder (matches SolAgoraTokenBuilder.kt) ===
+    function packUint16LE(v) {
+      return new Uint8Array([v & 0xff, (v >>> 8) & 0xff]);
+    }
+
+    function packUint32LE(v) {
+      return new Uint8Array([v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff]);
+    }
+
+    function concatBytes(parts) {
+      let total = 0;
+      for (const p of parts) total += p.length;
+      const out = new Uint8Array(total);
+      let off = 0;
+      for (const p of parts) {
+        out.set(p, off);
+        off += p.length;
+      }
+      return out;
+    }
+
+    function packBytes(u8) {
+      return concatBytes([packUint16LE(u8.length), u8]);
+    }
+
+    function packString(str) {
+      return packBytes(textEncoder.encode(str));
+    }
+
+    async function hmacSha256(keyBytes, msgBytes) {
+      const cryptoKey = await crypto.subtle.importKey(
+        "raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+      );
+      const sig = await crypto.subtle.sign("HMAC", cryptoKey, msgBytes);
+      return new Uint8Array(sig);
+    }
+
+    async function zlibCompress(u8) {
+      const stream = new Blob([u8]).stream().pipeThrough(new CompressionStream("deflate"));
+      const ab = await new Response(stream).arrayBuffer();
+      return new Uint8Array(ab);
+    }
+
+    function bytesToBase64(bytes) {
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    async function buildAgoraToken007(appId, appCert, channelName, uid = 0, expireSeconds = 86400) {
+      if (!appCert || appCert.length < 16) return null;
+      if (!window.crypto || !window.crypto.subtle || typeof CompressionStream === "undefined") {
+        throw new Error("Open this page over HTTPS in modern Edge or Chrome to generate Secure tokens.");
+      }
+
+      const issueTs = Math.floor(Date.now() / 1000);
+      const expire = Math.max(60, Math.min(86400, expireSeconds));
+      const rand = new Uint32Array(1);
+      crypto.getRandomValues(rand);
+      const salt = 1 + (rand[0] % 99999999);
+      const uidAccount = uid === 0 ? "" : String(uid >>> 0);
+
+      const signingInfo = concatBytes([
+        packString(appId),
+        packUint32LE(issueTs),
+        packUint32LE(expire),
+        packUint32LE(salt),
+        packUint16LE(1), // 1 service: ServiceRtc
+        packUint16LE(1), // SERVICE_TYPE_RTC = 1
+        packUint16LE(4), // 4 publisher privileges
+        packUint16LE(1), packUint32LE(expire),
+        packUint16LE(2), packUint32LE(expire),
+        packUint16LE(3), packUint32LE(expire),
+        packUint16LE(4), packUint32LE(expire),
+        packString(channelName),
+        packString(uidAccount)
+      ]);
+
+      const firstHash = await hmacSha256(packUint32LE(issueTs), textEncoder.encode(appCert));
+      const signingKey = await hmacSha256(packUint32LE(salt), firstHash);
+      const signature = await hmacSha256(signingKey, signingInfo);
+
+      const content = concatBytes([packBytes(signature), signingInfo]);
+      const compressed = await zlibCompress(content);
+      return "007" + bytesToBase64(compressed);
+    }
+
+    // Auto-fill from private #room=...&appId=...&cert=... hash and immediately scrub URL bar
     (function loadFromHash() {
       if (!window.location.hash || window.location.hash.length < 2) return;
       try {
         const params = new URLSearchParams(window.location.hash.slice(1));
         const r = sanitizeRoom(params.get("room"));
-        const a = sanitizeAppId(params.get("appId"));
+        const a = sanitizeCredential(params.get("appId"));
+        const c = sanitizeCredential(params.get("cert"));
         if (a) $("appId").value = a;
+        if (c) $("appCert").value = c;
         if (r) $("room").value = r;
-        if (a || r) {
+        if (a || c || r) {
           history.replaceState(null, "", window.location.pathname);
           setStatus(`Invite loaded for room "${r || "(enter room)"}" — click Join Room to talk.`, "");
         }
@@ -167,13 +264,15 @@
         setStatus("Voice SDK is still loading — wait 2 seconds and click Join again.", "err");
         return;
       }
-      const appId = sanitizeAppId($("appId").value);
+      const appId = sanitizeCredential($("appId").value);
+      const appCert = sanitizeCredential($("appCert").value);
       const room = sanitizeRoom($("room").value);
       $("appId").value = appId;
+      $("appCert").value = appCert;
       $("room").value = room;
 
       if (appId.length < 16 || !room) {
-        setStatus("Enter both a valid Agora Testing Mode App ID and a Room Code.", "err");
+        setStatus("Enter both a valid Agora App ID and a Room Code.", "err");
         return;
       }
 
@@ -181,6 +280,11 @@
       $("btnJoin").disabled = true;
 
       try {
+        const token = await buildAgoraToken007(appId, appCert, room, 0, 86400);
+        activeAppId = appId;
+        activeCert = appCert;
+        activeRoom = room;
+
         AgoraRTC.setLogLevel(3);
         client = AgoraRTC.createClient({ mode: "live", codec: "vp8", role: "host" });
 
@@ -212,15 +316,31 @@
           refreshLiveStatus();
         });
 
+        client.on("token-privilege-will-expire", async () => {
+          if (!activeCert || !client) return;
+          try {
+            const fresh = await buildAgoraToken007(activeAppId, activeCert, activeRoom, 0, 86400);
+            if (fresh) await client.renewToken(fresh);
+          } catch (_) {}
+        });
+
+        client.on("token-privilege-did-expire", async () => {
+          if (!activeCert || !client) return;
+          try {
+            const fresh = await buildAgoraToken007(activeAppId, activeCert, activeRoom, 0, 86400);
+            if (fresh) await client.renewToken(fresh);
+          } catch (_) {}
+        });
+
         client.on("connection-state-change", (curState) => {
           if (curState === "RECONNECTING") {
-            setStatus(`Reconnecting to "${room}"...`, "");
+            setStatus(`Reconnecting to "${activeRoom}"...`, "");
           } else if (curState === "CONNECTED") {
             refreshLiveStatus();
           }
         });
 
-        await client.join(appId, room, null, null);
+        await client.join(appId, room, token, null);
 
         // 48 kHz mono Opus matching Android SolSquadVoiceEngine + browser hardware AEC/ANS
         localTrack = await AgoraRTC.createMicrophoneAudioTrack({
@@ -260,6 +380,9 @@
           client = null;
         }
       } catch (_) {}
+      activeAppId = "";
+      activeCert = "";
+      activeRoom = "";
       remoteUsers.clear();
       updateUiState(false);
       if (!keepStatus) {
