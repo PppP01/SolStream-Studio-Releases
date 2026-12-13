@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SolStream Squad — Voice Room</title>
+  <style>
+    :root {
+      --bg: #050a14;
+      --card: #0b1324;
+      --input: #0e172a;
+      --border: #1e3a5f;
+      --cyan: #00e5ff;
+      --blue: #38bdf8;
+      --green: #10b981;
+      --red: #ff1744;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .card {
+      width: 100%; max-width: 420px; background: var(--card);
+      border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+    h1 { margin: 0 0 4px; font-size: 19px; color: var(--text); }
+    .sub { font-size: 12px; color: var(--blue); margin-bottom: 14px; font-weight: 600; }
+    .status {
+      padding: 10px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 600;
+      background: #081629; border: 1px solid var(--border); margin-bottom: 14px;
+      color: var(--text); line-height: 1.4;
+    }
+    .status.live { background: #08201a; border-color: var(--green); color: #a7f3d0; }
+    .status.err { background: #2b0d14; border-color: var(--red); color: #fecdd3; }
+    label {
+      display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em;
+      color: #7dd3fc; margin: 10px 0 4px;
+    }
+    input[type="text"], input[type="password"] {
+      width: 100%; padding: 10px 12px; border-radius: 9px; font-size: 13px;
+      background: var(--input); border: 1px solid #2e4361; color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace; outline: none;
+    }
+    input:focus { border-color: var(--cyan); }
+    .row { display: flex; gap: 8px; margin-top: 12px; }
+    button {
+      flex: 1; padding: 11px 12px; border-radius: 10px; font-size: 13px; font-weight: 700;
+      border: 1px solid var(--cyan); background: #0d3652; color: var(--text);
+      cursor: pointer; transition: opacity 0.15s;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.leave { background: #3b0d18; border-color: var(--red); color: #ffe4e6; }
+    button.muted { background: #3b0d18; border-color: var(--red); color: #ffe4e6; }
+    .slider-wrap { margin-top: 12px; }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); margin-top: 4px; }
+    .tip { margin-top: 14px; font-size: 11px; color: var(--muted); line-height: 1.45; }
+  </style>
+  <script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.24.10.js"
+    onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/agora-rtc-sdk-ng@4.24.10/AgoraRTC_N-production.js';document.head.appendChild(s);"></script>
+</head>
+<body>
+  <div class="card">
+    <h1>🎧 SolStream Squad</h1>
+    <div class="sub">Ultra-Light 48 kHz Voice Room (PC Web Client)</div>
+
+    <div id="statusBox" class="status">Idle — Paste App ID &amp; Room Code, then click Join.</div>
+
+    <label for="appId">AGORA TESTING MODE APP ID (KEPT LOCAL)</label>
+    <input id="appId" type="password" placeholder="32-char Agora App ID" autocomplete="off" />
+
+    <label for="room">SECRET ROOM CODE</label>
+    <input id="room" type="text" placeholder="e.g. SOL_MC_99" autocomplete="off" />
+
+    <div class="row">
+      <button id="btnJoin" onclick="joinSquad()">🎙️ Join Room</button>
+      <button id="btnMute" onclick="toggleMute()" disabled>Mic: ON</button>
+      <button id="btnLeave" class="leave" onclick="leaveSquad()" disabled>Leave</button>
+    </div>
+
+    <div class="slider-wrap">
+      <label for="volSlider">SQUAD VOLUME: <span id="volLabel">100%</span></label>
+      <input id="volSlider" type="range" min="0" max="200" step="5" value="100" oninput="onVolumeChange(this.value)" />
+    </div>
+
+    <div class="tip">
+      • Built-in WebRTC Echo Cancellation &amp; Noise Suppression are ON (safe on laptop speakers or headphones).<br />
+      • Keep this single tab open while playing. Zero video tracks — ~120–160 MB RAM in Edge/Chrome.
+    </div>
+  </div>
+
+  <script>
+    let client = null;
+    let localTrack = null;
+    let isMuted = false;
+    let squadVolume = 100;
+    const remoteUsers = new Map();
+
+    const $ = (id) => document.getElementById(id);
+
+    function sanitizeRoom(raw) {
+      return (raw || "").trim().replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64);
+    }
+
+    function sanitizeAppId(raw) {
+      return (raw || "").replace(/[\s\u200B\uFEFF]+/g, "").trim().slice(0, 64);
+    }
+
+    function setStatus(text, cls) {
+      const box = $("statusBox");
+      box.textContent = text;
+      box.className = "status" + (cls ? " " + cls : "");
+    }
+
+    function updateUiState(joined) {
+      $("btnJoin").disabled = joined;
+      $("btnMute").disabled = !joined;
+      $("btnLeave").disabled = !joined;
+      $("appId").disabled = joined;
+      $("room").disabled = joined;
+      if (!joined) {
+        isMuted = false;
+        $("btnMute").textContent = "Mic: ON";
+        $("btnMute").classList.remove("muted");
+      }
+    }
+
+    function refreshLiveStatus() {
+      if (!client) return;
+      const room = sanitizeRoom($("room").value);
+      const n = remoteUsers.size;
+      const muteTag = isMuted ? " • Mic MUTED" : "";
+      setStatus(`LIVE in "${room}" • ${n} friend${n === 1 ? "" : "s"} connected${muteTag}`, "live");
+    }
+
+    function onVolumeChange(val) {
+      squadVolume = Math.max(0, Math.min(200, parseInt(val, 10) || 100));
+      $("volLabel").textContent = squadVolume + "%";
+      remoteUsers.forEach((u) => {
+        if (u.audioTrack) {
+          try { u.audioTrack.setVolume(squadVolume); } catch (_) {}
+        }
+      });
+    }
+
+    // Auto-fill from private #room=...&appId=... hash and immediately scrub URL bar
+    (function loadFromHash() {
+      if (!window.location.hash || window.location.hash.length < 2) return;
+      try {
+        const params = new URLSearchParams(window.location.hash.slice(1));
+        const r = sanitizeRoom(params.get("room"));
+        const a = sanitizeAppId(params.get("appId"));
+        if (a) $("appId").value = a;
+        if (r) $("room").value = r;
+        if (a || r) {
+          history.replaceState(null, "", window.location.pathname);
+          setStatus(`Invite loaded for room "${r || "(enter room)"}" — click Join Room to talk.`, "");
+        }
+      } catch (_) {}
+    })();
+
+    async function joinSquad() {
+      if (typeof AgoraRTC === "undefined") {
+        setStatus("Voice SDK is still loading — wait 2 seconds and click Join again.", "err");
+        return;
+      }
+      const appId = sanitizeAppId($("appId").value);
+      const room = sanitizeRoom($("room").value);
+      $("appId").value = appId;
+      $("room").value = room;
+
+      if (appId.length < 16 || !room) {
+        setStatus("Enter both a valid Agora Testing Mode App ID and a Room Code.", "err");
+        return;
+      }
+
+      setStatus(`Connecting to "${room}"...`, "");
+      $("btnJoin").disabled = true;
+
+      try {
+        AgoraRTC.setLogLevel(3);
+        client = AgoraRTC.createClient({ mode: "live", codec: "vp8", role: "host" });
+
+        client.on("user-joined", (user) => {
+          remoteUsers.set(user.uid, user);
+          refreshLiveStatus();
+        });
+
+        client.on("user-published", async (user, mediaType) => {
+          if (mediaType !== "audio") return;
+          await client.subscribe(user, mediaType);
+          remoteUsers.set(user.uid, user);
+          if (user.audioTrack) {
+            user.audioTrack.setVolume(squadVolume);
+            user.audioTrack.play();
+          }
+          refreshLiveStatus();
+        });
+
+        client.on("user-unpublished", (user, mediaType) => {
+          if (mediaType === "audio" && remoteUsers.has(user.uid)) {
+            remoteUsers.set(user.uid, user);
+            refreshLiveStatus();
+          }
+        });
+
+        client.on("user-left", (user) => {
+          remoteUsers.delete(user.uid);
+          refreshLiveStatus();
+        });
+
+        client.on("connection-state-change", (curState) => {
+          if (curState === "RECONNECTING") {
+            setStatus(`Reconnecting to "${room}"...`, "");
+          } else if (curState === "CONNECTED") {
+            refreshLiveStatus();
+          }
+        });
+
+        await client.join(appId, room, null, null);
+
+        // 48 kHz mono Opus matching Android SolSquadVoiceEngine + browser hardware AEC/ANS
+        localTrack = await AgoraRTC.createMicrophoneAudioTrack({
+          encoderConfig: "music_standard",
+          AEC: true,
+          ANS: true,
+          AGC: true
+        });
+        await client.publish([localTrack]);
+
+        updateUiState(true);
+        refreshLiveStatus();
+      } catch (err) {
+        await leaveSquad(true);
+        setStatus("Join failed: " + (err && err.message ? err.message : err), "err");
+      }
+    }
+
+    async function toggleMute() {
+      if (!localTrack) return;
+      isMuted = !isMuted;
+      await localTrack.setMuted(isMuted);
+      $("btnMute").textContent = isMuted ? "Mic: MUTED" : "Mic: ON";
+      $("btnMute").classList.toggle("muted", isMuted);
+      refreshLiveStatus();
+    }
+
+    async function leaveSquad(keepStatus) {
+      try {
+        if (localTrack) {
+          localTrack.stop();
+          localTrack.close();
+          localTrack = null;
+        }
+        if (client) {
+          await client.leave();
+          client = null;
+        }
+      } catch (_) {}
+      remoteUsers.clear();
+      updateUiState(false);
+      if (!keepStatus) {
+        setStatus("Left room — 0% mic usage.", "");
+      }
+    }
+
+    window.addEventListener("beforeunload", () => {
+      if (localTrack) { try { localTrack.close(); } catch (_) {} }
+      if (client) { try { client.leave(); } catch (_) {} }
+    });
+  </script>
+</body>
+</html>
