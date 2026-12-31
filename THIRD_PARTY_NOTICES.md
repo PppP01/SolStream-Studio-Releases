@@ -23,10 +23,10 @@ SolStream Studio (`com.solgaming.solstreamstudio`) incorporates the following op
 > THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## 3. AndroidX & Material Components
-- **Components:** `androidx.core:core-ktx:1.15.0`, `androidx.appcompat:appcompat:1.7.0`, `androidx.exifinterface:exifinterface:1.4.2`, `com.google.android.material:material:1.12.0`
+- **Components:** `androidx.core:core-ktx:1.15.0`, `androidx.appcompat:appcompat:1.7.0`, `androidx.biometric:biometric:1.4.0`, `androidx.exifinterface:exifinterface:1.4.2`, `com.google.android.material:material:1.12.0`
 - **Copyright:** Copyright (c) The Android Open Source Project
 - **License:** Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
 
-## 4. Kotlin Coroutines (`org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2`)
+## 4. Kotlin Standard Library & Kotlin Coroutines (`org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2`)
 - **Copyright:** Copyright (c) JetBrains s.r.o. and Kotlin Programming Language contributors
 - **License:** Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
